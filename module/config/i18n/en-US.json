@@ -2704,6 +2704,90 @@
     "UseWorkerjuuByDefault": {
       "name": "Use Workerjuu by default",
       "help": "Enabled: use Workerjuu.\nDisabled: first try characters whose skills are exclusive to this workplace, then those whose skills are restricted to several workplaces including this one, then characters without place-specific production skills. Characters with place-specific skills are only used where those skills apply. Within each group, choose free characters with at least 100 current Stamina by Working Efficiency, highest first. Use Workerjuu if none qualifies.\nAlways reserve named restaurant staff. Also reserve Hood, Unicorn, Shimakaze, Javelin, Yat Sen, Fei Yuen, Taihou, and Argus for restaurants when their Stamina cap reaches 150; below that cap they remain eligible for production."
+    },
+    "WorkerPoolField": {
+      "name": "Field",
+      "help": ""
+    },
+    "WorkerPoolRanchChicken": {
+      "name": "Ranch (Chicken)",
+      "help": ""
+    },
+    "WorkerPoolRanchPig": {
+      "name": "Ranch (Pig)",
+      "help": ""
+    },
+    "WorkerPoolRanchCow": {
+      "name": "Ranch (Cow)",
+      "help": ""
+    },
+    "WorkerPoolRanchSheep": {
+      "name": "Ranch (Sheep)",
+      "help": ""
+    },
+    "WorkerPoolFishery": {
+      "name": "Fishery",
+      "help": ""
+    },
+    "WorkerPoolMine": {
+      "name": "Mine",
+      "help": ""
+    },
+    "WorkerPoolWood": {
+      "name": "Woodcutting",
+      "help": ""
+    },
+    "WorkerPoolOrchard": {
+      "name": "Orchard",
+      "help": ""
+    },
+    "WorkerPoolNursery": {
+      "name": "Nursery",
+      "help": ""
+    },
+    "WorkerPoolKoi": {
+      "name": "Koi Restaurant",
+      "help": ""
+    },
+    "WorkerPoolBear": {
+      "name": "Bear Restaurant",
+      "help": ""
+    },
+    "WorkerPoolEatery": {
+      "name": "Eatery Restaurant",
+      "help": ""
+    },
+    "WorkerPoolGrill": {
+      "name": "Grill Restaurant",
+      "help": ""
+    },
+    "WorkerPoolLumber": {
+      "name": "Lumber Mill",
+      "help": ""
+    },
+    "WorkerPoolMachinery": {
+      "name": "Machinery Workshop",
+      "help": ""
+    },
+    "WorkerPoolElectronic": {
+      "name": "Electronics Workshop",
+      "help": ""
+    },
+    "WorkerPoolCrafts": {
+      "name": "Crafts Workshop",
+      "help": ""
+    },
+    "WorkerPoolCafe": {
+      "name": "Cafe",
+      "help": "IslandProduction.WorkerPoolCafe.help"
+    },
+    "MinStaminaToAssign": {
+      "name": "Minimum Stamina to Assign",
+      "help": "Minimum stamina a named character must have before being dispatched to a production slot\n use higher values if you want fewer IslandProduction tasks interrupting other tasks"
+    },
+    "ReservedCharacters": {
+      "name": "Reserved Characters",
+      "help": "Characters listed here are never dispatched to production slots, even if they also appear in a worker pool above"
     }
   },
   "IslandOrder": {

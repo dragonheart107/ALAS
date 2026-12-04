@@ -2704,6 +2704,90 @@
     "UseWorkerjuuByDefault": {
       "name": "デフォルトで作業饅頭を使用",
       "help": "有効：デフォルトで作業饅頭を使用します。\n無効：この場所専用のスキル、この場所を含む一部の場所で有効なスキル、生産場所を限定するスキルを持たないキャラクターの順に選びます。場所限定の生産スキルを持つキャラクターは、対象外の場所には派遣しません。各グループでは、体力100以上の空いているキャラクターを作業効率の高い順に選び、該当者がいなければ作業饅頭を使用します。\n名前で指定したレストラン店員は常に確保します。また、フッド、ユニコーン、島風、ジャベリン、逸仙、飛雲、大鳳、アーガスは体力上限が150に達したらレストラン用に確保します。上限150未満なら生産に派遣できます。"
+    },
+    "WorkerPoolField": {
+      "name": "豊穣の畑",
+      "help": ""
+    },
+    "WorkerPoolRanchChicken": {
+      "name": "悠々牧場（鶏）",
+      "help": ""
+    },
+    "WorkerPoolRanchPig": {
+      "name": "悠々牧場（豚）",
+      "help": ""
+    },
+    "WorkerPoolRanchCow": {
+      "name": "悠々牧場（牛）",
+      "help": ""
+    },
+    "WorkerPoolRanchSheep": {
+      "name": "悠々牧場（羊）",
+      "help": ""
+    },
+    "WorkerPoolFishery": {
+      "name": "饅頭いけす",
+      "help": ""
+    },
+    "WorkerPoolMine": {
+      "name": "積岩鉱山",
+      "help": ""
+    },
+    "WorkerPoolWood": {
+      "name": "翠緑の森",
+      "help": ""
+    },
+    "WorkerPoolOrchard": {
+      "name": "薫る果樹園",
+      "help": ""
+    },
+    "WorkerPoolNursery": {
+      "name": "青々苗場",
+      "help": ""
+    },
+    "WorkerPoolKoi": {
+      "name": "有魚飯店",
+      "help": ""
+    },
+    "WorkerPoolBear": {
+      "name": "白クマ茶房",
+      "help": ""
+    },
+    "WorkerPoolEatery": {
+      "name": "饅頭軽食",
+      "help": ""
+    },
+    "WorkerPoolGrill": {
+      "name": "烏魚焼肉",
+      "help": ""
+    },
+    "WorkerPoolLumber": {
+      "name": "木材加工",
+      "help": ""
+    },
+    "WorkerPoolMachinery": {
+      "name": "工作機械",
+      "help": ""
+    },
+    "WorkerPoolElectronic": {
+      "name": "電子部品加工",
+      "help": ""
+    },
+    "WorkerPoolCrafts": {
+      "name": "手工作業台",
+      "help": ""
+    },
+    "WorkerPoolCafe": {
+      "name": "饅頭カフェ",
+      "help": "IslandProduction.WorkerPoolCafe.help"
+    },
+    "MinStaminaToAssign": {
+      "name": "配属に必要な最低スタミナ",
+      "help": "キャラクターが生産スロットに配属される前に必要な最低スタミナ\n他のタスクへの割り込みを減らしたい場合は、より高い値を設定してください"
+    },
+    "ReservedCharacters": {
+      "name": "予約キャラクター",
+      "help": "ここに記載されたキャラクターは、上記の人材プールに含まれていても生産スロットに配属されません"
     }
   },
   "IslandOrder": {

@@ -1306,11 +1306,24 @@ class IslandTransport(IslandExchange):
                 refresh_at = self.transport_load_refresh_time()
                 break
 
+        now = datetime.now()
         targets = [self.transport_next_run_time(), refresh_at]
         if failed:
-            targets.append(datetime.now() + REFRESH_RETRY)
-        targets = [target for target in targets if target is not None and target > datetime.now()]
-        self.next_run_time = min(targets) if targets else None
+            targets.append(now + REFRESH_RETRY)
+        targets = [target for target in targets if target is not None and target > now]
+        if targets:
+            self.next_run_time = min(targets)
+        elif 'other' in states or any(scanned.empty or scanned.remaining > 0 for scanned in slots.values()):
+            observed = getattr(self, 'transport_refresh_time', None)
+            saved = self.transport_load_refresh_time()
+            if observed is not None and observed > now:
+                self.next_run_time = observed
+            elif saved is not None and saved > now:
+                self.next_run_time = saved
+            else:
+                self.next_run_time = now + REFRESH_COOLDOWN
+        else:
+            self.next_run_time = None
         logger.info(f'Transport next run time: {self.next_run_time}')
         if self.next_run_time is not None:
             self.config.task_delay(target=self.next_run_time, server_update=True)

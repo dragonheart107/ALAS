@@ -13,12 +13,13 @@ from module.island.utils import (
 )
 from module.island_handler.dock import IslandDock, dock_character_matches
 from module.island_handler.exchange import FISH_MEAT_SOURCES
-from module.island_handler.recipe import IslandProductionRestart, IslandRecipe
-from module.island_handler.restaurant_config import (
-    RESTAURANT_IDS,
-    get_selected_named_waitresses,
-    get_waitress_slots,
+from module.island_handler.production_worker_config import (
+    WORKER_WORKERJUU,
+    get_effective_worker_pool,
+    get_min_stamina,
+    get_unavailable_characters,
 )
+from module.island_handler.recipe import IslandProductionRestart, IslandRecipe
 from module.logger import logger
 from module.map_detection.utils import Points
 from module.ui.page import page_island, page_island_manage
@@ -36,7 +37,10 @@ SLOT_DELTA = (95 - 1/3, 0)
 TICK_AREA = (30, 35, 52, 51)
 TICK_SEARCH_AREA = area_pad(TICK_AREA, pad=-2)
 CHARACTER_SELECT_TITLE_AREA = (515, 144, 765, 202)
+# Highest emotion a character can have
+EMOTION_MAX = 150
 
+# Built-in pools, used for a place without a configured worker pool.
 # Dedicated place skills, then shared skills. Names within each pool are unordered;
 # the production dock sorts candidates by their current working efficiency.
 # Unrestricted skills, such as Laffey's, use the general fallback.
@@ -337,29 +341,74 @@ class IslandProduction(IslandRecipe, IslandDock):
             if not self.next_page():
                 break
 
-    def select_production_character(self, place_id):
-        pools = [pool for pool in PRODUCTION_WORKERS.get(place_id, ()) if pool]
-        # Keep dedicated and shared workers within the places covered by their skills.
-        blacklist = {
-            name for groups in PRODUCTION_WORKERS.values() for pool in groups for name in pool
-        }
-        blacklist.difference_update(name for pool in pools for name in pool)
-        for restaurant_id in RESTAURANT_IDS:
-            slots = get_waitress_slots(self.config, restaurant_id)
-            blacklist.update(get_selected_named_waitresses(slots))
-        pools.append(None)  # General fallback accepts any eligible character.
+    # worker selection
+
+    def select_production_character(self, place_id, slot_id):
+        """
+        Select a character for a slot, scanning the dock once per place.
+
+        Fork: a configured worker pool (the place's or slot's own, plus pools borrowed
+        from idle places) replaces the built-in PRODUCTION_WORKERS pools. Its priority is
+        the order of the list, its eligibility is free with at least MinStaminaToAssign
+        stamina, and it has no general fallback: None means Workerjuu.
+        Without a configured pool the upstream rules apply.
+        Waitresses of restaurants that have not run today and ReservedCharacters are
+        never used, in both modes.
+
+        Returns:
+            Character: Selected, None if no character is available.
+        """
+        pool = get_effective_worker_pool(self.config, place_id, slot_id=slot_id)
+        unavailable = get_unavailable_characters(self.config)
+        if pool:
+            logger.info(f'Use configured worker pool of {production_slot_name_with_id(slot_id)}')
+            ordered = True
+            tiers = [list(pool)]
+            blacklist = set(unavailable)
+            emotion = (get_min_stamina(self.config), EMOTION_MAX)
+            emotion_limit = None
+        else:
+            ordered = False
+            tiers = [group for group in PRODUCTION_WORKERS.get(place_id, ()) if group]
+            # Keep dedicated and shared workers within the places covered by their skills.
+            blacklist = {
+                name for groups in PRODUCTION_WORKERS.values() for group in groups for name in group
+            }
+            blacklist.difference_update(name for group in tiers for name in group)
+            blacklist.update(unavailable)
+            tiers.append(None)  # General fallback accepts any eligible character.
+            emotion = (100, EMOTION_MAX)
+            emotion_limit = (100, EMOTION_MAX)
 
         def available(character):
             if not dock_character_matches(
-                    character, identity='any', emotion=(100, 150), emotion_limit=(100, 150),
+                    character, identity='any', emotion=emotion, emotion_limit=emotion_limit,
                     blacklist=blacklist):
                 return False
-            return character.identity not in BUSINESS_WORKERS or character.emotion_limit < 150
+            if ordered:
+                return True
+            return character.identity not in BUSINESS_WORKERS or character.emotion_limit < EMOTION_MAX
+
+        def pick(characters):
+            """The character to use from characters in dock order, None if no one is available."""
+            characters = list(characters)
+            for candidates in tiers:
+                if candidates is None:
+                    found = next((c for c in characters if available(c)), None)
+                elif ordered:
+                    by_name = {c.identity: c for c in characters}
+                    found = next((by_name[name] for name in candidates
+                                  if name in by_name and available(by_name[name])), None)
+                else:
+                    found = next((c for c in characters if c.identity in candidates and available(c)), None)
+                if found:
+                    return found
+            return None
 
         reverse = self.production_dock is None
         if reverse:
             dock = {}
-            preferred = pools[0]
+            preferred = tiers[0]
 
             def record_page(characters):
                 for character in characters:
@@ -367,6 +416,12 @@ class IslandProduction(IslandRecipe, IslandDock):
                         continue
                     # Preserve first-seen efficiency order, but never retain a button.
                     dock[character.identity] = replace(character, button=None)
+                if ordered:
+                    # The best character seen so far wins only if every name before it was seen too
+                    best = pick(dock.values())
+                    if best is None or any(name not in dock for name in preferred[:preferred.index(best.identity)]):
+                        return None
+                    return next((c for c in characters if c.identity == best.identity), None)
                 # The first eligible worker in the highest pool cannot be outranked later.
                 for character in characters:
                     if (preferred is None or character.identity in preferred) and available(character):
@@ -387,12 +442,7 @@ class IslandProduction(IslandRecipe, IslandDock):
             dock = self.production_dock
             logger.info(f'Reuse production dock for {production_place_name_with_id(place_id)}')
 
-        target = None
-        for candidates in pools:
-            target = next((character for character in dock.values()
-                           if (candidates is None or character.identity in candidates) and available(character)), None)
-            if target:
-                break
+        target = pick(dock.values())
         if target is None:
             if not reverse:
                 # A new slot opens at the top; use the usual Workerjuu sort there.
@@ -418,7 +468,16 @@ class IslandProduction(IslandRecipe, IslandDock):
         del_cached_property(self, 'recipe_id_sequence')
         del_cached_property(self, 'all_recipe_stocks')
 
-    def dispatch_slot(self, slot_id):
+    def dispatch_slot(self, slot_id, force_workerjuu=False):
+        """
+        Args:
+            slot_id (int):
+            slot_button (Button):
+            force_workerjuu (bool): Use Workerjuu whatever the worker pools say, set by the retry.
+
+        Returns:
+            bool: False if production did not start. None if it started.
+        """
         place_id = DIC_ISLAND_SLOT[slot_id]['place']
         if place_id == 102 and slot_id != self.working_slot_id:
             self._clear_recipe_cache()
@@ -432,10 +491,10 @@ class IslandProduction(IslandRecipe, IslandDock):
                 if current is not None:
                     self.device.click(current)
                 continue
-        if self.config.IslandProduction_UseWorkerjuuByDefault:
+        if force_workerjuu or self.config.IslandProduction_UseWorkerjuuByDefault:
             worker = self.island_dock_select_workerjuu()
         else:
-            worker = self.select_production_character(place_id)
+            worker = self.select_production_character(place_id, slot_id)
             if not worker:
                 logger.warning(
                     f'No available character for {production_slot_name_with_id(slot_id)}, '
@@ -446,7 +505,8 @@ class IslandProduction(IslandRecipe, IslandDock):
             logger.warning(f'Failed to select a worker for {production_slot_name_with_id(slot_id)}')
             self.island_dock_quit()
             return False
-        emotion = float('inf') if worker.identity == 'Workerjuu' else worker.emotion
+        is_workerjuu = worker.identity == WORKER_WORKERJUU
+        emotion = float('inf') if is_workerjuu else worker.emotion
         logger.attr('Worker emotion', emotion)
         self.island_dock_select_confirm(self.is_in_recipe_menu)
         target_time = super().run(slot_id=slot_id, emotion=emotion)
@@ -459,10 +519,22 @@ class IslandProduction(IslandRecipe, IslandDock):
             self.ensure_island_production_page()
         else:
             logger.warning(f'Failed to start production for {production_slot_name_with_id(slot_id)}')
+            # Recipes left after a failed run mean none of them fits the worker emotion,
+            # since a recipe that can't be started is dropped from the sequence.
+            # Checked before the ranch caches below are deleted, which would rescan the recipe page.
+            emotion_limited = not is_workerjuu and bool(self.recipe_id_sequence)
             if slot_id in [9031, 9032, 9033, 9034]:
                 self._clear_recipe_cache()
             self.ui_back(check_button=page_island_manage.check_button)
             self.ensure_island_production_page()
+            if emotion_limited:
+                # Too tired for the rest of this place as well, skip the character in the roster
+                dock = self.production_dock
+                if dock and worker.identity in dock:
+                    dock[worker.identity] = replace(dock[worker.identity], emotion=0)
+                logger.info(f'Worker {worker.identity} (emotion {emotion}) is too tired for the remaining recipes, '
+                            'retry with Workerjuu')
+                return self.dispatch_slot(slot_id, force_workerjuu=True)
             return False
 
     def dispatch_place(self, place_id, slots_to_check=None):

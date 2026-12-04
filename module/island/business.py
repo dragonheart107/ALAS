@@ -157,6 +157,12 @@ class IslandBusiness(IslandRestaurant):
         if self.index >= len(self.restaurant_buttons) and not self.shifted:
             self.restaurant_swipe_to_bottom()
 
+    def save_last_success_time(self, last_success_time):
+        self.config.cross_set(
+            "IslandBusiness.Storage.Storage.LastSuccessTime",
+            {k: v.isoformat(sep=' ') for k, v in last_success_time.items()},
+        )
+
     def run(self):
         self.ui_ensure(page_island_manage)
         self.island_manage_side_navbar_ensure(upper=2)
@@ -165,6 +171,8 @@ class IslandBusiness(IslandRestaurant):
             self.config.task_delay(success=False)
             return
         unchecked_restaurants = list(RESTAURANT_IDS)
+        last_success_time = self.config.cross_get("IslandBusiness.Storage.Storage.LastSuccessTime", default={})
+        last_success_time = {int(k): datetime.fromisoformat(v) for k, v in last_success_time.items()}
         next_run_time = {
             601: get_server_next_update('00:00') if not self.skip_restaurant[601] else datetime.now() + timedelta(days=3),
             602: get_server_next_update('00:00') if not self.skip_restaurant[602] else datetime.now() + timedelta(days=3),
@@ -206,6 +214,9 @@ class IslandBusiness(IslandRestaurant):
                 continue
             if self.is_restaurant_resting(entrance_button):
                 logger.info(f"Restaurant {restaurant} is resting")
+                # Nothing to run until the next reset, so its waitresses are free for production
+                last_success_time[restaurant_id] = datetime.now()
+                self.save_last_success_time(last_success_time)
                 unchecked_restaurants.remove(restaurant_id)
                 self.next_restaurant()
                 continue
@@ -236,8 +247,15 @@ class IslandBusiness(IslandRestaurant):
             unchecked_restaurants.remove(restaurant_id)
             if success:
                 next_run_time[restaurant_id] = datetime.now() + timedelta(hours=8)
+                last_success_time[restaurant_id] = datetime.now()
+                self.save_last_success_time(last_success_time)
             # Starting a restaurant reorders the list. Resume at the same index once the cards settle.
             if unchecked_restaurants and not self._wait_for_restaurant_list(visible_count):
                 self.config.task_delay(success=False, target=min(next_run_time.values()))
                 return
-        self.config.task_delay(target=min(next_run_time.values()))
+        with self.config.multi_set():
+            self.config.cross_set(
+                "IslandBusiness.Storage.Storage.LastSuccessTime",
+                {k: v.isoformat(sep=' ') for k, v in last_success_time.items()},
+            )
+            self.config.task_delay(target=min(next_run_time.values()))
