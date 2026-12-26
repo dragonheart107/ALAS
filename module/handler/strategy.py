@@ -58,7 +58,7 @@ class FormationSwitch(Switch):
         return total > count
 
 # 2023.10.19, icons on one row increased from 2 to 3
-FORMATION = FormationSwitch('Formation', offset=(100, 200))
+FORMATION = FormationSwitch('Formation', offset=(-200, -200, 200, 200))
 FORMATION.add_state('line_ahead', check_button=FORMATION_1)
 FORMATION.add_state('double_line', check_button=FORMATION_2)
 FORMATION.add_state('diamond', check_button=FORMATION_3)
